@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhao.mapper.CommentMapper">
+    
+    <!-- 添加评论 -->
+    <insert id="addComment" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO comment(article_id, user_id, parent_id, content, like_count)
+        VALUES(#{articleId}, #{userId}, #{parentId}, #{content}, #{likeCount})
+    </insert>
+    
+    <!-- 根据文章ID查询评论列表（关联用户信息） -->
+    <select id="listByArticleId" resultType="com.zhao.pojo.Comment">
+        SELECT c.*, u.username, u.user_pic as userAvatar
+        FROM comment c
+        LEFT JOIN user u ON c.user_id = u.id
+        WHERE c.article_id = #{articleId}
+        ORDER BY c.create_time DESC
+    </select>
+    
+    <!-- 根据父评论ID查询子评论列表 -->
+    <select id="listByParentId" resultType="com.zhao.pojo.Comment">
+        SELECT c.*, u.username, u.user_pic as userAvatar
+        FROM comment c
+        LEFT JOIN user u ON c.user_id = u.id
+        WHERE c.parent_id = #{parentId}
+        ORDER BY c.create_time ASC
+    </select>
+    
+    <!-- 根据ID查询评论 -->
+    <select id="findById" resultType="com.zhao.pojo.Comment">
+        SELECT * FROM comment WHERE id = #{id}
+    </select>
+    
+    <!-- 更新评论内容 -->
+    <update id="updateComment">
+        UPDATE comment
+        <set>
+            <if test="content != null and content != ''">
+                content = #{content},
+            </if>
+        </set>
+        WHERE id = #{id}
+    </update>
+    
+    <!-- 删除评论 -->
+    <delete id="deleteComment">
+        DELETE FROM comment WHERE id = #{id}
+    </delete>
+    
+    <!-- 增加点赞数 -->
+    <update id="incrementLikeCount">
+        UPDATE comment SET like_count = like_count + 1 WHERE id = #{id}
+    </update>
+    
+    <!-- 减少点赞数 -->
+    <update id="decrementLikeCount">
+        UPDATE comment SET like_count = GREATEST(like_count - 1, 0) WHERE id = #{id}
+    </update>
+    
+    <!-- 同步点赞数到数据库 -->
+    <update id="syncLikeCount">
+        UPDATE comment SET like_count = #{likeCount} WHERE id = #{id}
+    </update>
+    
+</mapper>
