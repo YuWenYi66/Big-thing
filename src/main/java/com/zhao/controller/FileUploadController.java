@@ -2,7 +2,7 @@ package com.zhao.controller;
 
 import com.zhao.pojo.Result;
 import com.zhao.pojo.ResultCode;
-import com.zhao.service.impl.AsyncLogService;
+import com.zhao.untils.AliOssUtil;
 import com.zhao.untils.FileUploadUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -28,7 +29,7 @@ public class FileUploadController {
     private FileUploadUtil fileUploadUtil;
 
     @Autowired
-    private AsyncLogService asyncLogService;
+    private AliOssUtil aliOssUtil;
     
     /**
      * 文件上传接口 - 自动压缩图片并生成缩略图
@@ -73,13 +74,15 @@ public class FileUploadController {
         originalStream.close();
         thumbnailStream.close();
         
-        // 7. 异步上传到 OSS（不阻塞主线程）
-        asyncLogService.uploadToOss(originalFile, filename);
-        asyncLogService.uploadToOss(thumbnailFile, "thumb_" + filename);
+        // 7. 同步上传到 OSS（确保文件传完再返回 URL）
+        String originalUrl = aliOssUtil.upLoadFile(filename, new FileInputStream(originalFile));
         
-        // 8. 立即返回一个预生成的 URL（或者返回“处理中”状态）
-        // 注意：实际生产中，前端可能需要轮询或通过 WebSocket 接收上传完成通知
-        String previewUrl = "https://big-event-gwd.oss-cn-beijing.aliyuncs.com/" + filename;
-        return Result.success(previewUrl);
+        // 8. 上传成功后立即删除本地临时文件，释放磁盘空间
+        originalFile.delete();
+        thumbnailFile.delete();
+        Files.deleteIfExists(tempDir);
+        
+        // 9. 返回原图 URL
+        return Result.success(originalUrl);
     }
 }
