@@ -29,7 +29,7 @@ public class FileUploadController {
      * 文件上传接口 - 自动压缩图片并生成缩略图
      * @param file 上传的文件，最大5MB
      * @return 上传后的文件URL
-     * @throws IOException IO异常
+     * @throws 抛出异常
      */
     @PostMapping("/upload")
     public Result<String> upload(MultipartFile file) throws Exception {
