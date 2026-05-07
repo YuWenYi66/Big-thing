@@ -1,0 +1,104 @@
+version: '3.8'
+
+# 定义服务编排
+services:
+  # ==================== MySQL数据库服务 ====================
+  mysql:
+    image: mysql:8.0  # 使用MySQL 8.0官方镜像
+    container_name: big-event-mysql  # 容器名称，便于管理
+    restart: always  # 容器异常退出时自动重启
+    environment:
+      # 设置root密码（从环境变量读取，默认123456）
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-123456}
+      # 自动创建数据库
+      MYSQL_DATABASE: big_event
+      # 设置字符集为utf8mb4（支持emoji等特殊字符）
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"  # 映射端口：宿主机3306 -> 容器3306
+    volumes:
+      # 数据持久化：将容器内数据目录挂载到宿主机
+      # 好处：容器删除后数据不丢失
+      - mysql_data:/var/lib/mysql
+      # 可选：初始化SQL脚本
+      # - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    command: 
+      # MySQL配置优化
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max_connections=500  # 最大连接数
+    networks:
+      - big-event-network  # 加入自定义网络
+    healthcheck:
+      # 健康检查：确保MySQL完全启动后再启动应用
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s  # 每10秒检查一次
+      timeout: 5s
+      retries: 5
+
+  # ==================== Redis缓存服务 ====================
+  redis:
+    image: redis:7-alpine  # 使用Redis 7 Alpine版本（体积小）
+    container_name: big-event-redis
+    restart: always
+    ports:
+      - "6379:6379"  # 映射Redis端口
+    volumes:
+      # 数据持久化：启用AOF持久化
+      - redis_data:/data
+    command: >
+      redis-server 
+      --appendonly yes  # 启用AOF持久化
+      --requirepass ${REDIS_PASSWORD:-redis123}  # 设置密码
+    networks:
+      - big-event-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==================== Spring Boot应用服务 ====================
+  app:
+    build: .  # 使用当前目录的Dockerfile构建镜像
+    container_name: big-event-app
+    restart: always
+    ports:
+      - "8080:8080"  # 映射应用端口
+    environment:
+      # 数据库配置（使用服务名作为主机名，Docker会自动DNS解析）
+      - DB_USERNAME=root
+      - DB_PASSWORD=${DB_PASSWORD:-123456}
+      # Redis配置
+      - SPRING_REDIS_HOST=redis  # 注意：这里用服务名"redis"，不是localhost
+      - SPRING_REDIS_PORT=6379
+      - SPRING_REDIS_PASSWORD=${REDIS_PASSWORD:-redis123}
+      # JWT密钥
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-a8f5f167f44f4964e6c998dee827110c_b2e9d3f7a1c6h8k2m4n6p9q1r3t5w7x}
+      # 阿里云OSS配置
+      - ALIYUN_ACCESS_KEY_ID=${ALIYUN_ACCESS_KEY_ID:-LTAI5tHz5qMxrcEzTEq8ps7K}
+      - ALIYUN_ACCESS_KEY_SECRET=${ALIYUN_ACCESS_KEY_SECRET:-hOASCJgOSAxIPcDAlC6fdhuS6ahtHJ}
+      # 通义千问 API Key（AI 功能必需）
+      - AI_QWEN_API_KEY=${AI_QWEN_API_KEY:-}
+    volumes:
+      # 日志持久化：将容器内日志目录挂载到宿主机
+      - ./logs:/app/logs
+    depends_on:
+      # 等待MySQL和Redis健康检查通过后再启动应用
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - big-event-network
+
+# 定义数据卷（Docker管理的持久化存储）
+volumes:
+  mysql_data:  # MySQL数据卷
+  redis_data:  # Redis数据卷
+
+# 定义自定义网络（容器间通过服务名通信）
+networks:
+  big-event-network:
+    driver: bridge  # 使用桥接网络模式
