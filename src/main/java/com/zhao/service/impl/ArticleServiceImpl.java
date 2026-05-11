@@ -144,10 +144,10 @@ public class ArticleServiceImpl implements ArticleService{
     public PageBean<Article> list(Integer pageNum, Integer pageSize, Integer categoryId, String state) {
         // 步骤1：构建缓存Key（根据查询条件生成唯一标识）
         // 格式：article:list:userId:pageNum:pageSize:categoryId:state
-        Map<String,Object> map = ThreadLocalUtil.get();
-        Integer userId = (Integer) map.get("id");
-        String cacheKey = String.format("article:list:%d:%d:%d:%s:%s", 
-                userId, pageNum, pageSize, 
+        // 修改为查询所有用户文章，userId 固定为 "all"
+        Integer userId = null; // 传 null 表示查询所有用户的文章
+        String cacheKey = String.format("article:list:%s:%d:%d:%s:%s", 
+                "all", pageNum, pageSize, 
                 categoryId == null ? "null" : categoryId, 
                 state == null ? "null" : state);
         
@@ -314,6 +314,14 @@ public class ArticleServiceImpl implements ArticleService{
                 log.info("🗑️ 缓存已清除 | UserId: {}, 清除数量: {}", userId, keys.size());
             } else {
                 log.info("ℹ️ 无缓存可清除 | UserId: {}", userId);
+            }
+            
+            // 同时清除“所有用户文章”的缓存（因为新增/修改/删除文章会影响全局列表）
+            String allPattern = "article:list:all:*";
+            Set<String> allKeys = stringRedisTemplate.keys(allPattern);
+            if (allKeys != null && !allKeys.isEmpty()) {
+                stringRedisTemplate.delete(allKeys);
+                log.info("🗑️ 全局文章缓存已清除 | 清除数量: {}", allKeys.size());
             }
         } catch (Exception e) {
             // 缓存清除失败不影响主流程，仅记录日志

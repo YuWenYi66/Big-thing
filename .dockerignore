@@ -28,5 +28,5 @@ docker-compose.yml
 README*
 LICENSE
 
-# 测试报告
+# 测试报告。
 surefire-reports/
