@@ -25,7 +25,7 @@ public class CategoryController {
         return Result.success();
     }
 
-    //文章列表
+    //文章分类列表查询
     @GetMapping
     public Result<List<Category>> list() {
         List<Category> cs = categoryService.list();

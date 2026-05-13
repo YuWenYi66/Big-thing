@@ -32,7 +32,7 @@ public class ArticleController {
         return Result.success();
     }
 
-    // 文章分类列表查询
+    // 文章列表查询
     @GetMapping
     public Result<PageBean<Article>> list(Integer pageNum,// 当前页码
                                           Integer pageSize, // 每页显示的条数

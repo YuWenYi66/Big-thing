@@ -5,21 +5,24 @@
 <mapper namespace="com.zhao.mapper.ArticleMapper">
     <!-- 动态sql -->
     <select id="list" resultType="com.zhao.pojo.Article">
-        select  * from article
+        select a.*, c.category_name as categoryName, u.username as createUserName
+        from article a
+        left join category c on a.category_id = c.id
+        left join user u on a.create_user = u.id
         <where>
             <if test="categoryId != null">
-                category_id = #{categoryId}
+                and a.category_id = #{categoryId}
             </if>
 
             <if test="state != null">
-                and state = #{state}
+                and a.state = #{state}
             </if>
 
             <if test="userId != null">
-                and create_user = #{userId}
+                and a.create_user = #{userId}
             </if>
         </where>
-
+        order by a.create_time desc
     </select>
 
     <update id="update">

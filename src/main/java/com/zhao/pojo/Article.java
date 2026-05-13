@@ -37,4 +37,8 @@ public class Article {
     private Integer qualityScore; // 质量评分(0-100)
     private Boolean isSafe;       // 是否安全(true=无敏感内容)
     private String qualityReason; // 评估原因说明
+    
+    // 关联查询字段（非数据库字段）
+    private String categoryName;   // 分类名称
+    private String createUserName; // 创建者用户名
 }
