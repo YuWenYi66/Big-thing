@@ -21,8 +21,6 @@ public interface ArticleMapper {
     List<Article> list(Integer userId, Integer categoryId, String state);
 
     //文章详情查询
-    @Select("select * from article " +
-            "where id = #{id}")
     Article detail(Integer id);
 
     //更新文章

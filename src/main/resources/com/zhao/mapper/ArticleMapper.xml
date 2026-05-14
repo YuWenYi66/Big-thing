@@ -25,6 +25,15 @@
         order by a.create_time desc
     </select>
 
+    <!-- 文章详情查询（带关联信息） -->
+    <select id="detail" resultType="com.zhao.pojo.Article">
+        select a.*, c.category_name as categoryName, u.username as createUserName
+        from article a
+        left join category c on a.category_id = c.id
+        left join user u on a.create_user = u.id
+        where a.id = #{id}
+    </select>
+
     <update id="update">
         update article
         <set>
