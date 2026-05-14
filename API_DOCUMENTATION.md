@@ -195,7 +195,8 @@
 ### 3.2 文章列表查询
 - **请求路径**: `/article`
 - **请求方式**: `GET`
-- **接口描述**: 分页查询文章列表（目前配置为返回所有用户的文章）。
+- **接口描述**: 分页查询文章列表（支持按分类、状态筛选，自动关联查询分类名称、作者名以及 AI 分析结果）。
+- **性能优化**: 已接入 Redis 缓存（10分钟过期），大幅提升查询效率。
 - **请求参数**:
     - **格式**: Query Parameters
     - **说明**:
@@ -208,7 +209,7 @@
     - **样例**: `/article?pageNum=1&pageSize=10`
 - **响应数据**:
     - **类型**: `Result<PageBean<Article>>`
-    - **说明**: PageBean 包含 total (总数) 和 items (当前页数据列表)。
+    - **说明**: PageBean 包含 total (总数) 和 items (当前页数据列表)。Article 对象包含基础信息、关联信息以及 AI 自动打标/质量检测字段。
     - **样例**:
       ```json
       {
@@ -224,7 +225,14 @@
               "coverImg": "...",
               "state": "已发布",
               "categoryId": 1,
+              "categoryName": "技术分享",
               "createUser": 1,
+              "createUserName": "张三",
+              "aiCategory": "软件开发",
+              "aiTags": "[\"Java\", \"后端\"]",
+              "qualityScore": 92,
+              "isSafe": true,
+              "qualityReason": "内容结构清晰，逻辑严密",
               "createTime": "2026-05-11 10:00:00"
             }
           ]
@@ -235,16 +243,35 @@
 ### 3.3 获取文章详情
 - **请求路径**: `/article/{id}`
 - **请求方式**: `GET`
-- **接口描述**: 根据 ID 获取单篇文章的完整信息。
+- **接口描述**: 根据 ID 获取单篇文章的完整信息（包含关联的分类名称、作者名以及 AI 分析结果）。
+- **性能优化**: 已接入 Redis 缓存（60分钟过期），高频访问场景下响应极快。
 - **请求参数**: 路径参数 `id` (Integer)。
 - **响应数据**:
     - **类型**: `Result<Article>`
+    - **说明**: Article 对象中包含基础信息、关联信息以及 AI 自动打标/质量检测字段。
     - **样例**:
       ```json
       {
         "code": 0,
         "message": "操作成功",
-        "data": { /* Article 对象详情 */ }
+        "data": {
+          "id": 1,
+          "title": "我的第一篇博客",
+          "content": "这里是正文内容...",
+          "coverImg": "http://oss.example.com/cover.jpg",
+          "state": "已发布",
+          "categoryId": 1,
+          "categoryName": "技术分享",
+          "createUser": 1,
+          "createUserName": "张三",
+          "aiCategory": "软件开发",
+          "aiTags": "[\"Java\", \"后端\"]",
+          "qualityScore": 92,
+          "isSafe": true,
+          "qualityReason": "内容结构清晰，逻辑严密",
+          "createTime": "2026-05-11 10:00:00",
+          "updateTime": "2026-05-11 10:00:00"
+        }
       }
       ```
 

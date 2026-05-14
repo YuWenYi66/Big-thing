@@ -276,6 +276,11 @@ USE big_event;
 -- source /path/to/schema.sql;
 ```
 
+**核心表结构说明**：
+- `article` 表：包含基础字段（id, title, content 等）、外键字段（category_id, create_user）、AI 字段（ai_category, ai_tags, quality_score, is_safe, quality_reason）
+- `category` 表：分类信息（id, category_name, category_alias）
+- `user` 表：用户信息（id, username, nickname, email 等）
+
 #### Step 4: 执行数据迁移
 
 ```bash
@@ -286,6 +291,7 @@ mysql -u root -p big_event < sql/add_quality_check_fields.sql
 迁移脚本内容：
 
 ```sql
+-- AI 质量检测字段迁移
 ALTER TABLE article 
 ADD COLUMN quality_score INT DEFAULT NULL COMMENT 'AI质量评分(0-100)',
 ADD COLUMN is_safe TINYINT(1) DEFAULT NULL COMMENT '是否安全(1=安全,0=不安全)',
@@ -294,6 +300,8 @@ ADD COLUMN quality_reason VARCHAR(255) DEFAULT NULL COMMENT 'AI评估原因说�
 -- 为已有数据设置默认值
 UPDATE article SET quality_score = 0, is_safe = 1, quality_reason = '未检测' WHERE quality_score IS NULL;
 ```
+
+**注意**：`ai_category` 和 `ai_tags` 字段在建表时已存在，无需额外迁移。
 
 #### Step 5: 启动应用
 
@@ -405,15 +413,39 @@ docker-compose down -v
 | 功能 | 接口 | 说明 |
 |------|------|------|
 | 发布文章 | POST `/article` | 异步 AI 打标 + 质量检测 |
-| 文章列表 | GET `/article/list` | 分页 + 条件筛选，Redis 缓存 |
-| 文章详情 | GET `/article/detail` | Redis 缓存 60 分钟 |
+| 文章列表 | GET `/article/list` | 分页 + 条件筛选，Redis 缓存，返回分类名称、作者名及 AI 分析结果 |
+| 文章详情 | GET `/article/detail` | Redis 缓存 60 分钟，返回完整信息包括 AI 字段 |
 | 更新文章 | PUT `/article` | 清除相关缓存 |
 | 删除文章 | DELETE `/article/{id}` | 级联删除评论 |
 
 **技术亮点**：
 - Redis Cache-Aside 模式，列表缓存 10 分钟，详情缓存 60 分钟
+- **SQL JOIN 关联查询**：自动获取 `categoryName`（分类名称）和 `createUserName`（创建者用户名）
+- **AI 字段返回**：接口响应包含 `aiCategory`、`aiTags`、`qualityScore`、`isSafe`、`qualityReason`
 - 异步线程池执行 AI 任务，不阻塞主流程
 - 联合索引 `idx_user_category_state` 优化查询性能
+
+**响应字段说明**：
+```json
+{
+  "id": 1,
+  "title": "文章标题",
+  "content": "文章内容...",
+  "coverImg": "封面图片URL",
+  "state": "已发布",
+  "categoryId": 1,
+  "categoryName": "技术分享",        // 关联查询字段
+  "createUser": 1,
+  "createUserName": "张三",           // 关联查询字段
+  "aiCategory": "软件开发",           // AI 自动打标
+  "aiTags": "[\"Java\", \"后端\"]",  // AI 标签
+  "qualityScore": 92,                 // AI 质量评分
+  "isSafe": true,                     // 安全检测
+  "qualityReason": "内容结构清晰",    // AI 评估原因
+  "createTime": "2026-05-11 10:00:00",
+  "updateTime": "2026-05-11 10:00:00"
+}
+```
 
 ### 3. 分类管理
 
