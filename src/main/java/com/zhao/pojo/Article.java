@@ -33,6 +33,9 @@ public class Article {
     private String aiCategory; // AI分析的分类
     private String aiTags;     // AI分析的标签(JSON格式)
     
+    // AI自动摘要相关字段
+    private String summary; // AI生成的文章摘要
+
     // AI内容质量检测相关字段
     private Integer qualityScore; // 质量评分(0-100)
     private Boolean isSafe;       // 是否安全(true=无敏感内容)

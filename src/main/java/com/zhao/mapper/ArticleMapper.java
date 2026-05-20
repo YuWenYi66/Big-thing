@@ -39,10 +39,17 @@ public interface ArticleMapper {
      * @param isSafe 是否安全
      * @param qualityReason 评估原因
      */
-    void updateQualityCheck(@Param("id") Integer id, 
-                           @Param("qualityScore") Integer qualityScore, 
-                           @Param("isSafe") Boolean isSafe, 
+    void updateQualityCheck(@Param("id") Integer id,
+                           @Param("qualityScore") Integer qualityScore,
+                           @Param("isSafe") Boolean isSafe,
                            @Param("qualityReason") String qualityReason);
+
+    /**
+     * 根据ID更新AI生成的文章摘要
+     * @param id 文章ID
+     * @param summary AI生成的文章摘要
+     */
+    void updateSummary(@Param("id") Integer id, @Param("summary") String summary);
     
     /**
      * 统计指定分类下的文章数量

@@ -133,4 +133,58 @@ public class AiUtil {
         }
         return null;
     }
+
+    /**
+     * AI生成文章摘要
+     * @param content 文章内容
+     * @return AI生成的文章摘要
+     */
+    public String generateSummary(String content) {
+        // 1. 准备请求地址（通义千问 DashScope API）
+        String url = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
+
+        // 2. 设置请求头：指定内容类型为 JSON，并携带认证 Token
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Authorization", "Bearer " + apiKey);
+
+        // 3. 构造提示词 (Prompt)：要求AI生成文章摘要
+        String prompt = "请为以下文章生成一个简洁的摘要（100字以内），要求：\n" +
+                "1. 摘要应包含文章的核心观点和主要内容\n" +
+                "2. 保持原文的客观性和准确性\n" +
+                "3. 语言简洁流畅，易于理解\n" +
+                "4. 不要添加任何额外解释或分析\n" +
+                "注意：只返回摘要文本，不要包含任何Markdown标记或额外内容。\n" +
+                "文章内容：" + content;
+
+        // 4. 构造请求体：按照通义千问 API 规范组装数据
+        Map<String, Object> body = new HashMap<>();
+        Map<String, Object> input = new HashMap<>();
+        input.put("messages", new Object[]{
+                Map.of("role", "user", "content", prompt)
+        });
+        body.put("model", "qwen-turbo"); // 使用性价比高的 Turbo 模型
+        body.put("input", input);
+        body.put("parameters", Map.of("result_format", "message"));
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+
+        try {
+            // 5. 发送 POST 请求并获取响应
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+
+            // 6. 解析返回结果：提取 AI 生成的摘要内容
+            if (response.getStatusCode() == HttpStatus.OK) {
+                JSONObject jsonResult = JSON.parseObject(response.getBody());
+                return jsonResult.getJSONObject("output")
+                        .getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+            }
+        } catch (Exception e) {
+            log.error("AI 生成摘要失败", e);
+        }
+        return null;
+    }
 }

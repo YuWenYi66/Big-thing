@@ -78,6 +78,9 @@ public class ArticleServiceImpl implements ArticleService{
         
         // 异步触发 AI 内容质量检测任务
         triggerAiQualityCheck(article.getId(), article.getContent());
+
+        // 异步触发 AI 自动摘要任务
+        triggerAiSummary(article.getId(), article.getContent());
     }
 
     /**
@@ -117,21 +120,43 @@ public class ArticleServiceImpl implements ArticleService{
                 log.info("🔍 开始 AI 内容质量检测 | ArticleId: {}", articleId);
                 // 调用 AI 工具类进行质量检测
                 String qualityResult = aiUtil.checkContentQuality(content);
-                
+
                 if (qualityResult != null) {
                     // 解析 AI 返回的 JSON 字符串
                     com.alibaba.fastjson2.JSONObject json = com.alibaba.fastjson2.JSON.parseObject(qualityResult);
                     Integer score = json.getInteger("score");
                     Boolean isSafe = json.getBoolean("isSafe");
                     String reason = json.getString("reason");
-                    
+
                     // 将检测结果更新到数据库
                     articleMapper.updateQualityCheck(articleId, score, isSafe, reason);
-                    log.info("✅ 质量检测已入库 | ArticleId: {} | Score: {} | IsSafe: {} | Reason: {}", 
+                    log.info("✅ 质量检测已入库 | ArticleId: {} | Score: {} | IsSafe: {} | Reason: {}",
                             articleId, score, isSafe, reason);
                 }
             } catch (Exception e) {
                 log.error("AI 质量检测任务异常 | ArticleId: {}", articleId, e);
+            }
+        });
+    }
+
+    /**
+     * 异步触发 AI 自动摘要
+     * 生成文章的智能摘要
+     */
+    private void triggerAiSummary(Integer articleId, String content) {
+        taskExecutor.execute(() -> {
+            try {
+                log.info("📝 开始 AI 自动摘要 | ArticleId: {}", articleId);
+                // 调用 AI 工具类生成摘要
+                String summary = aiUtil.generateSummary(content);
+
+                if (summary != null && !summary.trim().isEmpty()) {
+                    // 将摘要更新到数据库
+                    articleMapper.updateSummary(articleId, summary);
+                    log.info("✅ 摘要已入库 | ArticleId: {} | Summary: {}", articleId, summary);
+                }
+            } catch (Exception e) {
+                log.error("AI 摘要生成任务异常 | ArticleId: {}", articleId, e);
             }
         });
     }
