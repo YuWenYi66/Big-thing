@@ -187,4 +187,69 @@ public class AiUtil {
         }
         return null;
     }
+
+    /**
+     * AI文章问答 - 基于文章内容回答用户问题（支持多轮对话上下文）
+     * @param question        用户当前问题
+     * @param articleContext  文章上下文快照（标题+摘要）
+     * @param articleContent  文章完整内容
+     * @param historyContext  对话历史文本（可为null，表示第一轮对话）
+     * @return AI生成的回答文本
+     */
+    public String generateAnswer(String question, String articleContext,
+                                  String articleContent, String historyContext) {
+        // 1. 准备请求地址（通义千问 DashScope API）
+        String url = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation";
+
+        // 2. 设置请求头：指定内容类型为 JSON，并携带认证 Token
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Authorization", "Bearer " + apiKey);
+
+        // 3. 构造提示词：结合文章内容、上下文和历史对话
+        StringBuilder promptBuilder = new StringBuilder();
+        promptBuilder.append("基于以下文章内容回答用户问题。\n\n");
+        promptBuilder.append("文章信息：").append(articleContext).append("\n");
+        promptBuilder.append("文章内容：").append(articleContent).append("\n\n");
+
+        // 如果有历史对话，追加到提示词中（多轮对话上下文）
+        if (historyContext != null && !historyContext.isEmpty()) {
+            promptBuilder.append("对话历史：\n");
+            promptBuilder.append(historyContext).append("\n");
+        }
+
+        promptBuilder.append("当前问题：").append(question).append("\n");
+        promptBuilder.append("请基于文章内容准确回答。如果文章中没有相关信息，请如实告知。");
+
+        // 4. 构造请求体：按照通义千问 API 规范组装数据
+        Map<String, Object> body = new HashMap<>();
+        Map<String, Object> input = new HashMap<>();
+        input.put("messages", new Object[]{
+                Map.of("role", "user", "content", promptBuilder.toString())
+        });
+        body.put("model", "qwen-turbo"); // 使用性价比高的 Turbo 模型
+        body.put("input", input);
+        body.put("parameters", Map.of("result_format", "message"));
+
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+
+        try {
+            // 5. 发送 POST 请求并获取响应
+            ResponseEntity<String> response = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+
+            // 6. 解析返回结果：提取 AI 生成的回答内容
+            if (response.getStatusCode() == HttpStatus.OK) {
+                JSONObject jsonResult = JSON.parseObject(response.getBody());
+                return jsonResult.getJSONObject("output")
+                        .getJSONArray("choices")
+                        .getJSONObject(0)
+                        .getJSONObject("message")
+                        .getString("content");
+            }
+        } catch (Exception e) {
+            log.error("AI 问答生成失败", e);
+        }
+        return null;
+    }
+
 }

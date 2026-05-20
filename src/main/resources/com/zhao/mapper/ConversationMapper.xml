@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.zhao.mapper.ConversationMapper">
+
+    <!-- 插入对话记录，使用自增主键回填 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO conversation(article_id, user_id, conversation_id,
+                                 question, answer, context, turn_count, is_active,
+                                 last_question, create_time, update_time)
+        VALUES(#{articleId}, #{userId}, #{conversationId},
+               #{question}, #{answer}, #{context}, #{turnCount}, #{isActive},
+               #{lastQuestion}, #{createTime}, #{updateTime})
+    </insert>
+
+    <!-- 查找对话的第一轮记录（用于校验所有权和获取上下文） -->
+    <select id="findFirstTurn" resultType="com.zhao.pojo.Conversation">
+        SELECT * FROM conversation
+        WHERE conversation_id = #{conversationId} AND turn_count = 1
+    </select>
+
+    <!-- 获取对话完整历史记录，按轮次升序 -->
+    <select id="findByConversationId" resultType="com.zhao.pojo.Conversation">
+        SELECT * FROM conversation
+        WHERE conversation_id = #{conversationId}
+        ORDER BY turn_count ASC
+    </select>
+
+    <!-- 结束对话，将所有轮次标记为不活跃 -->
+    <update id="deactivateByConversationId">
+        UPDATE conversation SET is_active = 0
+        WHERE conversation_id = #{conversationId}
+    </update>
+
+</mapper>
