@@ -1,484 +1,119 @@
-# Big-thing-A 接口文档
+# 智能内容管理平台 - API 接口文档
 
-## 1. 说明
-- **基础路径**: `/api` (根据实际部署配置可能有所不同)
-- **认证方式**: JWT Token。除注册、登录外，所有接口均需在请求头中携带 `Authorization: <token>`。
-- **统一响应格式**:
-  ```json
-  {
-    "code": 0,        // 业务状态码：0成功，1或其他为失败
-    "message": "操作成功", // 提示信息
-    "data": {}        // 响应数据
-  }
-  ```
+## 1. 概述
+本文档描述了“智能内容管理平台”的后端 RESTful API 接口。所有接口均返回统一的 JSON 格式。
+
+**基础路径**: `/api` (根据实际配置可能省略)  
+**认证方式**: Header 中携带 `Authorization: Bearer {token}`
 
 ---
 
-## 2. 用户模块 (/user)
+## 2. 通用响应结构
 
-### 2.1 用户注册
-- **请求路径**: `/user/register`
-- **请求方式**: `POST`
-- **接口描述**: 新用户注册，包含限流保护（60秒内最多3次）。
-- **请求参数**:
-    - **格式**: `application/x-www-form-urlencoded` 或 `application/json`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | username | String | 是 | 用户名(2-15位非空白字符) |
-        | password | String | 是 | 密码(6-15位非空白字符) |
-    - **样例**:
-      ```json
-      {
-        "username": "zhangsan",
-        "password": "123456"
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **说明**: 成功时 data 为 null。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": null
-      }
-      ```
+```json
+{
+  "code": 200,
+  "message": "操作成功",
+  "data": { ... }
+}
+```
 
-### 2.2 用户登录
-- **请求路径**: `/user/login`
-- **请求方式**: `POST`
-- **接口描述**: 用户登录并获取 JWT Token，包含限流保护（60秒内最多5次）。
-- **请求参数**:
-    - **格式**: `application/x-www-form-urlencoded` 或 `application/json`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | username | String | 是 | 用户名 |
-        | password | String | 是 | 密码 |
-    - **样例**:
-      ```json
-      {
-        "username": "zhangsan",
-        "password": "123456"
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<String>`
-    - **说明**: data 字段包含 JWT Token 字符串。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-      }
-      ```
+---
 
-### 2.3 获取用户信息
-- **请求路径**: `/user/userInfo`
-- **请求方式**: `GET`
-- **接口描述**: 根据当前登录 Token 获取用户详细信息。
-- **请求参数**: 无
-- **响应数据**:
-    - **类型**: `Result<User>`
-    - **说明**: 返回用户对象，不包含密码字段。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": {
-          "id": 1,
-          "username": "zhangsan",
-          "nickname": "张三",
-          "email": "zhangsan@example.com",
-          "userPic": "http://oss.example.com/avatar.jpg",
-          "createTime": "2026-05-11 10:00:00",
-          "updateTime": "2026-05-11 10:00:00"
-        }
-      }
-      ```
+## 3. AI 智能对话模块 (Conversation)
 
-### 2.4 更新用户信息
-- **请求路径**: `/user/update`
-- **请求方式**: `PUT`
-- **接口描述**: 更新当前用户的昵称和邮箱等信息。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **说明**: 传入需要更新的 User 对象字段。
-    - **样例**:
-      ```json
-      {
+本模块基于 RAG（检索增强生成）技术，实现针对特定文章的智能问答。AI 严格基于文章内容回答，避免幻觉，支持多轮对话上下文维护。
+
+### 3.1 开始新对话
+开启一个基于特定文章的会话，AI 会立即生成首轮回答。
+*   **URL**: `/conversation/start`
+*   **Method**: `POST`
+*   **Params**:
+    *   `articleId` (Integer): 关联的文章 ID
+    *   `question` (String): 用户提出的第一个问题
+*   **Response**:
+    ```json
+    {
+      "code": 200,
+      "data": {
         "id": 1,
-        "nickname": "新昵称",
-        "email": "new@example.com"
+        "conversationId": "a1b2c3d4-xxxx-xxxx",
+        "articleId": 123,
+        "question": "这篇文章讲了什么？",
+        "answer": "这篇文章主要讲述了...",
+        "context": "文章核心内容摘要",
+        "turnCount": 1,
+        "isActive": 1,
+        "lastQuestion": null,
+        "createTime": "2026-05-21T10:30:00",
+        "updateTime": "2026-05-21T10:30:00"
       }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": null
-      }
-      ```
+    }
+    ```
 
-### 2.5 更新用户头像
-- **请求路径**: `/user/updateAvatar`
-- **请求方式**: `PATCH`
-- **接口描述**: 更新用户头像 URL。
-- **请求参数**:
-    - **格式**: `application/x-www-form-urlencoded`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | avatarUrl | String | 是 | 合法的头像 URL 地址 |
-    - **样例**: `avatarUrl=http://oss.example.com/new_avatar.jpg`
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
+### 3.2 继续已有对话 (追问)
+在同一个会话中进行多轮追问，AI 会结合上下文回答。
+*   **URL**: `/conversation/ask`
+*   **Method**: `POST`
+*   **Params**:
+    *   `conversationId` (String): 之前会话的 UUID
+    *   `question` (String): 用户的新问题
+*   **Response**: 返回新一轮的问答记录，`turnCount` 会自动递增。
 
-### 2.6 修改密码
-- **请求路径**: `/user/updatePwd`
-- **请求方式**: `PATCH`
-- **接口描述**: 修改用户密码，成功后会使当前 Token 失效。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **样例**:
-      ```json
-      {
-        "old_pwd": "123456",
-        "new_pwd": "654321",
-        "re_pwd": "654321"
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
+### 3.3 获取对话历史
+查看指定会话的所有聊天记录，按轮次升序排列。
+*   **URL**: `/conversation/history/{conversationId}`
+*   **Method**: `GET`
+*   **Response**: 返回对话历史列表 `List<Conversation>`。
+
+### 3.4 结束对话
+标记会话为已结束状态，停止上下文累积。
+*   **URL**: `/conversation/end/{conversationId}`
+*   **Method**: `POST`
 
 ---
 
-## 3. 文章模块 (/article)
+## 4. 文章管理模块 (Article)
 
-### 3.1 发布文章
-- **请求路径**: `/article`
-- **请求方式**: `POST`
-- **接口描述**: 创建一篇新文章，会自动触发 AI 打标和质量检测。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | title | String | 是 | 文章标题(1-10位) |
-        | content | String | 是 | 文章内容 |
-        | coverImg | String | 是 | 封面图片 URL |
-        | state | String | 是 | 状态：已发布/草稿 |
-        | categoryId | Integer | 是 | 分类 ID |
-    - **样例**:
-      ```json
-      {
-        "title": "我的第一篇博客",
-        "content": "这里是正文内容...",
-        "coverImg": "http://oss.example.com/cover.jpg",
-        "state": "已发布",
-        "categoryId": 1
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
+### 4.1 发布文章 (含 AI 自动处理)
+*   **URL**: `/article`
+*   **Method**: `POST`
+*   **说明**: 提交文章后，后端将**异步**触发以下 AI 任务：
+    1.  **自动打标**: 分析文章分类与标签。
+    2.  **智能摘要**: 生成文章摘要并存入 `summary` 字段。
+    3.  **质量检测**: 计算质量分并检测内容安全性。
 
-### 3.2 文章列表查询
-- **请求路径**: `/article`
-- **请求方式**: `GET`
-- **接口描述**: 分页查询文章列表（支持按分类、状态筛选，自动关联查询分类名称、作者名以及 AI 分析结果）。
-- **性能优化**: 已接入 Redis 缓存（10分钟过期），大幅提升查询效率。
-- **请求参数**:
-    - **格式**: Query Parameters
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | pageNum | Integer | 否 | 页码，默认 1 |
-        | pageSize | Integer | 否 | 每页条数，默认 10 |
-        | categoryId | Integer | 否 | 按分类筛选 |
-        | state | String | 否 | 按状态筛选 |
-    - **样例**: `/article?pageNum=1&pageSize=10`
-- **响应数据**:
-    - **类型**: `Result<PageBean<Article>>`
-    - **说明**: PageBean 包含 total (总数) 和 items (当前页数据列表)。Article 对象包含基础信息、关联信息以及 AI 自动打标/质量检测字段。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": {
-          "total": 100,
-          "items": [
-            {
-              "id": 1,
-              "title": "我的第一篇博客",
-              "content": "...",
-              "coverImg": "...",
-              "state": "已发布",
-              "categoryId": 1,
-              "categoryName": "技术分享",
-              "createUser": 1,
-              "createUserName": "张三",
-              "aiCategory": "软件开发",
-              "aiTags": "[\"Java\", \"后端\"]",
-              "qualityScore": 92,
-              "isSafe": true,
-              "qualityReason": "内容结构清晰，逻辑严密",
-              "createTime": "2026-05-11 10:00:00"
-            }
-          ]
-        }
-      }
-      ```
+### 4.2 获取文章详情
+*   **URL**: `/article/{id}`
+*   **Method**: `GET`
+*   **Response**: 包含文章完整信息，包括 AI 生成的 `summary`（摘要）、`qualityScore`（质量分）等。
 
-### 3.3 获取文章详情
-- **请求路径**: `/article/{id}`
-- **请求方式**: `GET`
-- **接口描述**: 根据 ID 获取单篇文章的完整信息（包含关联的分类名称、作者名以及 AI 分析结果）。
-- **性能优化**: 已接入 Redis 缓存（60分钟过期），高频访问场景下响应极快。
-- **请求参数**: 路径参数 `id` (Integer)。
-- **响应数据**:
-    - **类型**: `Result<Article>`
-    - **说明**: Article 对象中包含基础信息、关联信息以及 AI 自动打标/质量检测字段。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": {
-          "id": 1,
-          "title": "我的第一篇博客",
-          "content": "这里是正文内容...",
-          "coverImg": "http://oss.example.com/cover.jpg",
-          "state": "已发布",
-          "categoryId": 1,
-          "categoryName": "技术分享",
-          "createUser": 1,
-          "createUserName": "张三",
-          "aiCategory": "软件开发",
-          "aiTags": "[\"Java\", \"后端\"]",
-          "qualityScore": 92,
-          "isSafe": true,
-          "qualityReason": "内容结构清晰，逻辑严密",
-          "createTime": "2026-05-11 10:00:00",
-          "updateTime": "2026-05-11 10:00:00"
-        }
-      }
-      ```
-
-### 3.4 更新文章
-- **请求路径**: `/article`
-- **请求方式**: `PUT`
-- **接口描述**: 修改已有文章，仅限作者本人操作。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **样例**: `{ "id": 1, "title": "修改后的标题", ... }`
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
-### 3.5 删除文章
-- **请求路径**: `/article`
-- **请求方式**: `DELETE`
-- **接口描述**: 删除指定文章，仅限作者本人操作。
-- **请求参数**:
-    - **格式**: Query Parameters
-    - **说明**: `id` (Integer) 文章 ID。
-    - **样例**: `/article?id=1`
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
+### 4.3 文章列表查询
+*   **URL**: `/article/list`
+*   **Method**: `GET`
+*   **Params**: `pageNum`, `pageSize`, `categoryId` (可选), `state` (可选)
+*   **Response**: 分页数据，每条记录包含作者名、分类名及 AI 摘要。
 
 ---
 
-## 4. 分类模块 (/category)
+## 5. 其他模块
 
-### 4.1 新增分类
-- **请求路径**: `/category`
-- **请求方式**: `POST`
-- **接口描述**: 创建一个新的文章分类。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | categoryName | String | 是 | 分类名称 |
-        | categoryAlias | String | 是 | 分类别名 |
-    - **样例**:
-      ```json
-      {
-        "categoryName": "技术分享",
-        "categoryAlias": "tech"
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
+### 5.1 用户模块 (User)
+*   `POST /user/register`: 用户注册
+*   `POST /user/login`: 用户登录，获取 JWT Token
 
-### 4.2 分类列表
-- **请求路径**: `/category`
-- **请求方式**: `GET`
-- **接口描述**: 获取当前用户创建的所有文章分类。
-- **请求参数**: 无
-- **响应数据**:
-    - **类型**: `Result<List<Category>>`
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": [
-          {
-            "id": 1,
-            "categoryName": "技术分享",
-            "categoryAlias": "tech",
-            "createUser": 1
-          }
-        ]
-      }
-      ```
+### 5.2 分类模块 (Category)
+*   `GET /category/list`: 获取分类列表
 
-### 4.3 获取分类详情
-- **请求路径**: `/category/detail`
-- **请求方式**: `GET`
-- **接口描述**: 根据 ID 获取分类详细信息。
-- **请求参数**:
-    - **格式**: Query Parameters
-    - **说明**: `id` (Integer) 分类 ID。
-    - **样例**: `/category/detail?id=1`
-- **响应数据**:
-    - **类型**: `Result<Category>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": { /* Category 对象 */ } }`
-
-### 4.4 更新分类
-- **请求路径**: `/category`
-- **请求方式**: `PUT`
-- **接口描述**: 修改分类名称或别名。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **样例**: `{ "id": 1, "categoryName": "新名称", "categoryAlias": "new" }`
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
-### 4.5 删除分类
-- **请求路径**: `/category`
-- **请求方式**: `DELETE`
-- **接口描述**: 删除指定分类（若该分类下有文章则无法删除）。
-- **请求参数**:
-    - **格式**: Query Parameters
-    - **说明**: `id` (Integer) 分类 ID。
-    - **样例**: `/category?id=1`
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
+### 5.3 评论模块 (Comment)
+*   `POST /comment`: 发表评论
+*   `GET /comment/list/{articleId}`: 获取文章评论列表（树形结构）
 
 ---
 
-## 5. 评论模块 (/comment)
+## 💡 前端开发建议
 
-### 5.1 发表评论
-- **请求路径**: `/comment/add`
-- **请求方式**: `POST`
-- **接口描述**: 对文章进行评论或回复，包含限流保护。
-- **请求参数**:
-    - **格式**: `application/json`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | articleId | Integer | 是 | 文章 ID |
-        | content | String | 是 | 评论内容 |
-        | parentId | Integer | 否 | 父评论 ID（回复时传） |
-    - **样例**:
-      ```json
-      {
-        "articleId": 1,
-        "content": "写得太好了！",
-        "parentId": 0
-      }
-      ```
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
-### 5.2 查询评论列表
-- **请求路径**: `/comment/list`
-- **请求方式**: `GET`
-- **接口描述**: 获取某篇文章下的所有评论（树形结构）。
-- **请求参数**:
-    - **格式**: Query Parameters
-    - **说明**: `articleId` (Integer) 文章 ID。
-    - **样例**: `/comment/list?articleId=1`
-- **响应数据**:
-    - **类型**: `Result<List<Comment>>`
-    - **说明**: 返回顶级评论列表，每条顶级评论内部包含 `replies` 子评论列表。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": [
-          {
-            "id": 1,
-            "content": "沙发",
-            "username": "user1",
-            "replies": []
-          }
-        ]
-      }
-      ```
-
-### 5.3 点赞/取消点赞
-- **请求路径**: `/comment/like/{commentId}`
-- **请求方式**: `POST`
-- **接口描述**: 对评论进行点赞或取消点赞操作。
-- **请求参数**: 路径参数 `commentId` (Integer)。
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
-### 5.4 删除评论
-- **请求路径**: `/comment/delete/{commentId}`
-- **请求方式**: `DELETE`
-- **接口描述**: 删除评论，仅限评论作者本人。
-- **请求参数**: 路径参数 `commentId` (Integer)。
-- **响应数据**:
-    - **类型**: `Result<Void>`
-    - **样例**: `{ "code": 0, "message": "操作成功", "data": null }`
-
----
-
-## 6. 文件上传 (/upload)
-
-### 6.1 图片上传
-- **请求路径**: `/upload`
-- **请求方式**: `POST`
-- **接口描述**: 上传图片至阿里云 OSS，支持自动压缩和缩略图生成。
-- **请求参数**:
-    - **格式**: `multipart/form-data`
-    - **说明**:
-        | 参数名 | 类型 | 必填 | 说明 |
-        | :--- | :--- | :--- | :--- |
-        | file | File | 是 | 图片文件，最大 5MB |
-    - **样例**: (表单提交 file 字段)
-- **响应数据**:
-    - **类型**: `Result<String>`
-    - **说明**: data 字段为上传后的原图 URL。
-    - **样例**:
-      ```json
-      {
-        "code": 0,
-        "message": "操作成功",
-        "data": "http://oss.example.com/uuid_image.jpg"
-      }
-      ```
+1.  **Markdown 渲染**: AI 返回的 `answer` 和 `summary` 字段可能包含 Markdown 语法，建议使用 `marked.js` 或 `markdown-it` 进行渲染。
+2.  **会话状态管理**: 前端需维护当前页面的 `currentConversationId`。若为空则调用 `/start`，否则调用 `/ask`。
+3.  **加载反馈**: 由于 AI 生成通常需要 2-5 秒，建议在请求期间显示“AI 正在思考...”的 Loading 动画。
+4.  **错误处理**: 当 AI 服务不可用时，接口可能会返回特定的错误码，请做好降级处理（如提示“AI 服务繁忙”）。
