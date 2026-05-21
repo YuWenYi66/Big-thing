@@ -103,6 +103,9 @@ public class ArticleServiceImpl implements ArticleService{
                     // 将分析结果更新到数据库
                     articleMapper.updateAiTags(articleId, category, tags);
                     log.info("✅ AI 打标已入库 | ArticleId: {} | Category: {} | Tags: {}", articleId, category, tags);
+                    
+                    // 【关键步骤】异步回调清除缓存：确保下次查询能读到最新的 AI 标签
+                    clearArticleDetailCache(articleId);
                 }
             } catch (Exception e) {
                 log.error("AI 打标任务异常 | ArticleId: {}", articleId, e);
@@ -132,6 +135,9 @@ public class ArticleServiceImpl implements ArticleService{
                     articleMapper.updateQualityCheck(articleId, score, isSafe, reason);
                     log.info("✅ 质量检测已入库 | ArticleId: {} | Score: {} | IsSafe: {} | Reason: {}",
                             articleId, score, isSafe, reason);
+                    
+                    // 【关键步骤】异步回调清除缓存：确保下次查询能读到最新的质量评分
+                    clearArticleDetailCache(articleId);
                 }
             } catch (Exception e) {
                 log.error("AI 质量检测任务异常 | ArticleId: {}", articleId, e);
@@ -154,6 +160,9 @@ public class ArticleServiceImpl implements ArticleService{
                     // 将摘要更新到数据库
                     articleMapper.updateSummary(articleId, summary);
                     log.info("✅ 摘要已入库 | ArticleId: {} | Summary: {}", articleId, summary);
+                    
+                    // 【关键步骤】异步回调清除缓存：确保下次查询能读到最新的 AI 摘要
+                    clearArticleDetailCache(articleId);
                 }
             } catch (Exception e) {
                 log.error("AI 摘要生成任务异常 | ArticleId: {}", articleId, e);
